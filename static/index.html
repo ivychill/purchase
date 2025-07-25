@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能采购谈判助手</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .chat-container {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .chat-header {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .chat-messages {
+            height: 500px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #fafafa;
+        }
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            max-width: 80%;
+        }
+        .user-message {
+            background-color: #e3f2fd;
+            margin-left: auto;
+        }
+        .assistant-message {
+            background-color: #f1f1f1;
+            margin-right: auto;
+        }
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+        #message-input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:disabled {
+            background-color: #cccccc;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h2>智能采购谈判助手</h2>
+        </div>
+        
+        <div class="controls">
+            <button id="new-chat-btn">开启新对话</button>
+        </div>
+        
+        <div class="chat-messages" id="chat-messages"></div>
+        
+        <div class="input-area">
+            <input type="text" id="message-input" placeholder="输入消息..." autofocus>
+            <button id="send-btn">发送</button>
+        </div>
+    </div>
+
+    <script>
+        const chatMessages = document.getElementById('chat-messages');
+        const messageInput = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+        const newChatBtn = document.getElementById('new-chat-btn');
+        
+        let socket;
+        let clientId = generateClientId();
+        let uuidBuyer = '';
+        let uuidCritic = '';
+        let userPrompts = [];
+        let lastPromptIndex = 0;
+        let turn = 0;
+        let recentAiReply = '';
+        let history = [];
+        
+        // 初始化WebSocket连接
+        function initWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const host = window.location.host;
+            socket = new WebSocket(`${protocol}//${host}/ws/${clientId}`);
+            
+            socket.onopen = () => {
+                console.log('WebSocket连接已建立');
+                initChat();
+            };
+            
+            socket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleServerMessage(data);
+            };
+            
+            socket.onclose = () => {
+                console.log('WebSocket连接已关闭');
+            };
+            
+            socket.onerror = (error) => {
+                console.error('WebSocket错误:', error);
+            };
+        }
+        
+        // 生成客户端ID
+        function generateClientId() {
+            return 'client-' + Math.random().toString(36).substr(2, 9);
+        }
+        
+        // 初始化聊天
+        function initChat() {
+            const order = {
+                "fnumber": "4.133.001.0109",
+                "fname": "S07-QJSBT胶接工装（左）",
+                "fspecification": "KJ577-V2-1395，尺寸：1180 * 1140 * 740mm，类型：立式，材质：Q235钢，单位公斤：660kg，单位立方：0.087m³，非共模工装",
+                "unit": "套",
+                "fqty": "1",
+                "fsupplyidcode": "000028",
+                "fsupplyidname": "成都楷航科技有限公司",
+                "offer_price": 30000,
+                "target_price": 25000,
+                "accept_price": 28000
+            };
+            
+            socket.send(JSON.stringify({
+                type: "init",
+                order: order
+            }));
+        }
+        
+        // 处理服务器消息
+        function handleServerMessage(data) {
+            switch(data.type) {
+                case "init":
+                    uuidBuyer = data.uuid_buyer;
+                    uuidCritic = data.uuid_critic;
+                    userPrompts = data.user_prompts;
+                    addMessage("assistant", "系统已初始化，可以开始对话。");
+                    break;
+                    
+                case "chat":
+                    lastPromptIndex = data.last_prompt_index;
+                    turn = data.turn;
+                    recentAiReply = data.recent_ai_reply;
+                    history = data.history;
+                    renderHistory();
+                    break;
+                    
+                case "chat_end":
+                    recentAiReply = data.recent_ai_reply;
+                    history = data.history;
+                    renderHistory();
+                    sendBtn.disabled = true;
+                    break;
+            }
+        }
+        
+        // 发送消息
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+            
+            addMessage("user", message);
+            messageInput.value = '';
+            
+            socket.send(JSON.stringify({
+                type: "chat",
+                order: {
+                    "fnumber": "4.133.001.0109",
+                    "fname": "S07-QJSBT胶接工装（左）",
+                    "fspecification": "KJ577-V2-1395，尺寸：1180 * 1140 * 740mm，类型：立式，材质：Q235钢，单位公斤：660kg，单位立方：0.087m³，非共模工装",
+                    "unit": "套",
+                    "fqty": "1",
+                    "fsupplyidcode": "000028",
+                    "fsupplyidname": "成都楷航科技有限公司",
+                    "offer_price": 30000,
+                    "target_price": 25000,
+                    "accept_price": 28000
+                },
+                uuid_buyer: uuidBuyer,
+                uuid_critic: uuidCritic,
+                user_prompts: userPrompts,
+                last_prompt_index: lastPromptIndex,
+                turn: turn,
+                recent_ai_reply: recentAiReply,
+                message: message,
+                history: history
+            }));
+        }
+        
+        // 添加消息到聊天界面
+        function addMessage(role, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+            messageDiv.classList.add(`${role}-message`);
+            messageDiv.textContent = content;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        
+        // 渲染历史消息
+        function renderHistory() {
+            chatMessages.innerHTML = '';
+            history.forEach(item => {
+                addMessage(item.role, item.content);
+            });
+        }
+        
+        // 事件监听
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        
+        newChatBtn.addEventListener('click', () => {
+            clientId = generateClientId();
+            initWebSocket();
+            chatMessages.innerHTML = '';
+            sendBtn.disabled = false;
+        });
+        
+        // 初始化
+        initWebSocket();
+    </script>
+</body>
+</html>
