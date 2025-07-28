@@ -136,7 +136,6 @@ dmypy.json
 *.jpg
 *.npy
 *.mat
-*.txt
 *.csv
 
 # editor
