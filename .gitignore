@@ -146,5 +146,6 @@ dmypy.json
 log/
 doc/
 plot/
-data/**/*
+data/*
+!data/.gitkeep
 wc.sh
