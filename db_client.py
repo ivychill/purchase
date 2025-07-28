@@ -2,8 +2,6 @@ import os
 from pathlib import Path
 import pandas as pd
 import cx_Oracle
-from pymilvus import connections, FieldSchema, CollectionSchema, DataType, Collection, utility
-# from sentence_transformers import SentenceTransformer
 from log import get_logger, set_logger
 
 
