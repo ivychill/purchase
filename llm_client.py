@@ -63,13 +63,17 @@ class LlmClient:
         return response.choices[0].message.content if response.choices else None
     
     async def extract_fname_keywords(self):
+        # 定义一个字符串，用于描述任务要求
         content = f"任务：提取关键字眼。要求：仅输出关键字眼，不作任何解释。例如：输入：RH-JYYJ前缘梁（右）成型工装, 输出：前缘梁成型工装；输入：{self.order["fname"]}，输出："
         # content = [
         #                 {"type": "text",
         #                 "text": f"提取关键字眼。例如：输入：RH-JYYJ前缘梁（右）成型工装, 输出：前缘梁成型工装；输入：{self.order["fname"]}，输出："}
         #             ]
+        # 调用_request方法，传入content和模型deepseek-v3，获取关键字
         keywords = await self._request(content, model="deepseek-v3")
+        # 打印日志，记录物料名称和提取的关键字
         logger.debug(f"物料名称：{self.order["fname"]}， 提取关键字: {keywords}")
+        # 返回关键字
         return keywords
     
     async def _extract_json(self, content: str):

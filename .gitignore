@@ -149,3 +149,4 @@ plot/
 data/*
 !data/.gitkeep
 wc.sh
+wc_remote.sh

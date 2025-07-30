@@ -253,7 +253,7 @@ if __name__ == "__main__":
     BUYER_T_EPILOG = "好的，那我们达成协议了。期待下次合作！再见！"
     BUYER_F_EPILOG = "看来我们一时半会无法达成一致了，下次再聊。再见！"
     load_dotenv()
-    MAX_ROUND = os.getenv("MAX_ROUND", 10)
+    MAX_ROUND = int(os.getenv("MAX_ROUND", 10))
     uvicorn.run(
         app,
         host=os.getenv("APP_HOST", "0.0.0.0"),  # 从环境变量获取host，默认0.0.0.0
